@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flood Risk Prediction System – Big Data Analytics</title>
+    <meta name="description"
+        content="AI-powered flood risk prediction using Hadoop MapReduce analytics and real-time weather data from OpenWeatherMap.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        /* ── Design Tokens ─────────────────────────────────────────────── */
+        :root {
+            --bg: #060d1f;
+            --surface: rgba(14, 26, 54, 0.82);
+            --surface2: rgba(20, 36, 72, 0.70);
+            --border: rgba(100, 160, 255, 0.18);
+            --accent: #3b82f6;
+            --accent2: #06b6d4;
+            --accent3: #8b5cf6;
+            --danger: #ef4444;
+            --warn: #f59e0b;
+            --ok: #10b981;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --radius: 14px;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        /* ── Reset & Base ───────────────────────────────────────────────── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--text);
+            background: var(--bg);
+            min-height: 100vh;
+            overflow-x: hidden;
+            scrollbar-width: none;
+        }
+
+        body::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* ── Video Background ───────────────────────────────────────────── */
+        .video-background {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.25;
+            z-index: -2;
+        }
+
+        /* Dark overlay for readability */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(6, 13, 31, 0.6) 0%, rgba(6, 13, 31, 0.3) 100%);
+            z-index: -1;
+        }
+
+        /* ── Loader ─────────────────────────────────────────────────────── */
+        .loader-container {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(6, 13, 31, 0.75);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .loader {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(59, 130, 246, 0.2);
+            border-top: 4px solid var(--accent);
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+        }
+
+        .loader-text {
+            color: var(--muted);
+            font-size: 14px;
+            letter-spacing: 0.05em;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* ── Header ─────────────────────────────────────────────────────── */
+        header {
+            text-align: center;
+            padding: 56px 20px 28px;
+        }
+
+        .header-badge {
+            display: inline-block;
+            background: rgba(59, 130, 246, 0.12);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            color: var(--accent2);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            padding: 4px 14px;
+            border-radius: 100px;
+            margin-bottom: 16px;
+        }
+
+        header h1 {
+            font-size: clamp(28px, 5vw, 56px);
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff 0%, #93c5fd 50%, #06b6d4 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.15;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: var(--muted);
+            font-size: 15px;
+            max-width: 560px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        /* ── Layout ─────────────────────────────────────────────────────── */
+        .page-content {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0 20px 60px;
+        }
+
+        /* ── Glass Card ─────────────────────────────────────────────────── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            transition: transform 0.25s ease, border-color 0.25s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(100, 160, 255, 0.35);
+        }
+
+        /* ── Search Form ─────────────────────────────────────────────────── */
+        .search-card {
+            padding: 32px;
+            margin-bottom: 28px;
+        }
+
+        .search-card h2 {
+            font-size: 17px;
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 20px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .input-row input {
+            flex: 1;
+            min-width: 200px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-family: inherit;
+            font-size: 15px;
+            padding: 12px 16px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .input-row input:focus {
+            border-color: var(--accent);
+        }
+
+        .input-row input::placeholder {
+            color: var(--muted);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 600;
+            padding: 12px 28px;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.15s;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.88;
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        /* ── Error Banner ───────────────────────────────────────────────── */
+        .error-banner {
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 8px;
+            color: #fca5a5;
+            padding: 12px 16px;
+            font-size: 14px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        /* ── Results Grid ────────────────────────────────────────────────── */
+        .results-section {
+            display: none;
+        }
+
+        .results-section h2 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--muted);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 28px;
+        }
+
+        @media (max-width: 640px) {
+            .results-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .result-card {
+            padding: 24px;
+        }
+
+        .result-card .day-label {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--accent2);
+            margin-bottom: 14px;
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 14px;
+        }
+
+        .metric-row:last-child {
+            border-bottom: none;
+        }
+
+        .metric-label {
+            color: var(--muted);
+        }
+
+        .metric-value {
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        /* Risk badge */
+        .risk-badge {
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+        }
+
+        .risk-high {
+            background: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.4);
+        }
+
+        .risk-low {
+            background: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+
+        .risk-mod {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+
+        /* ── MongoDB Indicator Card ──────────────────────────────────────── */
+        .mongo-card {
+            padding: 24px;
+            margin-bottom: 28px;
+            background: var(--surface2);
+        }
+
+        .mongo-card .section-title {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--accent3);
+            margin-bottom: 16px;
+        }
+
+        .mongo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 14px;
+        }
+
+        .mongo-stat {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px 16px;
+            text-align: center;
+        }
+
+        .mongo-stat .stat-value {
+            font-size: 22px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+
+        .mongo-stat .stat-label {
+            font-size: 11px;
+            color: var(--muted);
+            letter-spacing: 0.05em;
+        }
+
+        /* ── Historical Indicators Table ─────────────────────────────────── */
+        .history-section {
+            margin-bottom: 40px;
+        }
+
+        .history-section h2 {
+            font-size: 18px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 6px;
+        }
+
+        .history-section p {
+            font-size: 13px;
+            color: var(--muted);
+            margin-bottom: 18px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            border-radius: var(--radius);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        thead th {
+            background: rgba(59, 130, 246, 0.12);
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 11px;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            text-align: left;
+            padding: 12px 16px;
+            white-space: nowrap;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            transition: background 0.15s;
+        }
+
+        tbody tr:hover {
+            background: rgba(59, 130, 246, 0.07);
+        }
+
+        tbody td {
+            padding: 11px 16px;
+            color: var(--text);
+        }
+
+        /* ── Mitigation Cards ────────────────────────────────────────────── */
+        .mitig-section {
+            margin-bottom: 40px;
+        }
+
+        .mitig-section>h2 {
+            font-size: 18px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 16px;
+        }
+
+        .mitig-scroll {
+            display: flex;
+            gap: 16px;
+            overflow-x: auto;
+            padding-bottom: 12px;
+            scrollbar-width: none;
+        }
+
+        .mitig-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        .mitig-point {
+            flex: 0 0 260px;
+            background: rgba(14, 26, 54, 0.9);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            transition: transform 0.25s, border-color 0.25s;
+        }
+
+        .mitig-point:hover {
+            transform: translateY(-4px);
+            border-color: rgba(100, 160, 255, 0.4);
+        }
+
+        .mitig-point h3 {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--accent2);
+            margin-bottom: 10px;
+        }
+
+        .mitig-point p {
+            font-size: 12.5px;
+            color: var(--muted);
+            line-height: 1.65;
+        }
+
+        /* ── Footer ─────────────────────────────────────────────────────── */
+        footer {
+            text-align: center;
+            padding: 28px 20px;
+            color: rgba(148, 163, 184, 0.45);
+            font-size: 13px;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        footer span {
+            color: rgba(148, 163, 184, 0.7);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Background -->
+    <video autoplay muted loop class="video-background">
+        <source src="/static/1.mp4" type="video/mp4">
+    </video>
+    <div class="overlay"></div>
+
+    <!-- Loader -->
+    <div class="loader-container" id="loader">
+        <div class="loader"></div>
+        <div class="loader-text">Fetching weather & running prediction…</div>
+    </div>
+
+    <!-- Header -->
+    <header>
+        <div class="header-badge">Hadoop MapReduce · MongoDB · OpenWeatherMap</div>
+        <h1>Flood Risk<br>Prediction System</h1>
+        <p>Real-time weather analysis powered by distributed Big Data processing and machine learning.</p>
+    </header>
+
+    <div class="page-content">
+
+        <!-- Search -->
+        <div class="card search-card">
+            <h2 style="display: flex; align-items: center; gap: 8px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                Check Flood Risk for a Location
+            </h2>
+            <div class="input-row">
+                <input type="text" id="location" placeholder="Enter city name  (e.g. Mumbai, Delhi, Kolkata)">
+                <button class="btn-primary" id="predict-btn" onclick="getPrediction()">Predict Risk</button>
+            </div>
+        </div>
+
+        <!-- Error -->
+        <div class="error-banner" id="error"></div>
+
+        <!-- Prediction Results -->
+        <div class="results-section" id="result">
+            <h2 style="display: flex; align-items: center; gap: 8px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                Prediction Results
+            </h2>
+            <div class="results-grid">
+                <!-- Current Day -->
+                <div class="card result-card">
+                    <div class="day-label" style="display: flex; align-items: center; gap: 6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                        Current Day
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Temperature</span>
+                        <span class="metric-value"><span id="current-temperature">—</span> °C</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Humidity</span>
+                        <span class="metric-value"><span id="current-humidity">—</span> %</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Wind Speed</span>
+                        <span class="metric-value"><span id="current-windspeed">—</span> m/s</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Rainfall</span>
+                        <span class="metric-value"><span id="current-rainfall">—</span> mm</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Flood Risk</span>
+                        <span class="metric-value"><span id="current-flood-risk" class="risk-badge">—</span></span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Risk Probability</span>
+                        <span class="metric-value" id="current-risk-percentage">—</span>
+                    </div>
+                </div>
+
+                <!-- Next Day -->
+                <div class="card result-card">
+                    <div class="day-label" style="display: flex; align-items: center; gap: 6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        Next Day Forecast
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Predicted Temp</span>
+                        <span class="metric-value"><span id="next-day-temperature">—</span> °C</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Predicted Humidity</span>
+                        <span class="metric-value"><span id="next-day-humidity">—</span> %</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Predicted Wind</span>
+                        <span class="metric-value"><span id="next-day-windspeed">—</span> m/s</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Predicted Rainfall</span>
+                        <span class="metric-value"><span id="next-day-rainfall">—</span> mm</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Flood Risk</span>
+                        <span class="metric-value"><span id="next-day-flood-risk" class="risk-badge">—</span></span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Risk Probability</span>
+                        <span class="metric-value" id="next-day-risk-percentage">—</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MongoDB Indicator (shown only if data available) -->
+            <div class="card mongo-card" id="mongo-section" style="display:none;">
+                <div class="section-title" style="display: flex; align-items: center; gap: 6px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+                    Historical Big Data Indicators (MapReduce · MongoDB)
+                </div>
+                <div class="mongo-grid">
+                    <div class="mongo-stat">
+                        <div class="stat-value" id="mongo-risk-index">—</div>
+                        <div class="stat-label">Flood Risk Index</div>
+                    </div>
+                    <div class="mongo-stat">
+                        <div class="stat-value" id="mongo-alert-level">—</div>
+                        <div class="stat-label">Alert Level</div>
+                    </div>
+                    <div class="mongo-stat">
+                        <div class="stat-value" id="mongo-avg-rainfall">—</div>
+                        <div class="stat-label">Avg Rainfall (mm)</div>
+                    </div>
+                    <div class="mongo-stat">
+                        <div class="stat-value" id="mongo-corr">—</div>
+                        <div class="stat-label">Rain–Discharge Corr.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Historical Indicators Table -->
+        <div class="history-section" id="history-section" style="display:none;">
+            <h2 style="display: flex; align-items: center; gap: 8px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                Monthly Flood Risk Indicators
+            </h2>
+            <p>Computed by Hadoop MapReduce · Stored in MongoDB</p>
+            <div class="card table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>Risk Index</th>
+                            <th>Alert</th>
+                            <th>Avg Rainfall (mm)</th>
+                            <th>Flood Rate %</th>
+                            <th>Rain↔Discharge Corr</th>
+                            <th>Avg Discharge (m³/s)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Mitigation Strategies -->
+        <div class="mitig-section" id="mitig-section" style="display:none;">
+            <h2 style="display: flex; align-items: center; gap: 8px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                Mitigation Strategies
+            </h2>
+            <div class="mitig-scroll" id="mitig-scroll">
+                <div class="mitig-point" data-risk="high">
+                    <h3>Emergancy & Structural Measures</h3>
+                    <p>Alert! Prepare to evacuate to higher ground if advised. Deploy flood barriers and move critical valuables to elevated areas. Follow active emergency response plans and stay away from low-lying areas or rivers.</p>
+                </div>
+                <div class="mitig-point" data-risk="high">
+                    <h3>Socioeconomic Strategies</h3>
+                    <p>Contact local disaster relief authorities over reliable networks. Identify closest emergency shelters and ensure your flood insurance covers immediate damages. Keep a battery-operated radio tuned for updates.</p>
+                </div>
+                <div class="mitig-point" data-risk="low">
+                    <h3>Nature-Based Solutions</h3>
+                    <p>Promote reforestation to reduce surface runoff. Maintain green infrastructure like rain gardens and porous pavements around your local community to prevent future urban flooding.</p>
+                </div>
+                <div class="mitig-point" data-risk="low">
+                    <h3>Technological Interventions</h3>
+                    <p>Ensure local IoT sensors are tracking water levels correctly. Monitor the weather radar occasionally and rely on Big Data models like this one to predict long-term changes in the hydrological cycle.</p>
+                </div>
+                <div class="mitig-point" data-risk="all">
+                    <h3>Policy & Governance</h3>
+                    <p>Support enforcement of strict building codes for flood-resistant construction. Demand integrated water resource management and proper allocation of government funding for large-scale flood prevention.</p>
+                </div>
+                <div class="mitig-point" data-risk="all">
+                    <h3>Non-Structural Measures</h3>
+                    <p>Stay acquainted with the floodplain zoning of your area. Ensure your community has a functional early warning system based on predictive models and weather radars.</p>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /page-content -->
+
+    <script>
+        /* ── Helpers ────────────────────────────────────────────────────── */
+        function riskBadgeClass(level) {
+            if (!level) return '';
+            const l = level.toString().toLowerCase();
+            if (l === 'high') return 'risk-high';
+            if (l === 'moderate') return 'risk-mod';
+            return 'risk-low';
+        }
+
+        function alertColor(level) {
+            if (!level) return '';
+            const l = level.toUpperCase();
+            if (l === 'HIGH') return '#f87171';
+            if (l === 'MODERATE') return '#fbbf24';
+            return '#34d399';
+        }
+
+        /* ── Prediction ─────────────────────────────────────────────────── */
+        async function getPrediction() {
+            const location = document.getElementById('location').value.trim();
+            if (!location) { alert('Please enter a location.'); return; }
+
+            document.getElementById('loader').style.display = 'flex';
+            document.getElementById('error').style.display = 'none';
+            document.getElementById('result').style.display = 'none';
+
+            try {
+                const res = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ location })
+                });
+                const data = await res.json();
+                document.getElementById('loader').style.display = 'none';
+
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+
+                /* Current day */
+                document.getElementById('current-temperature').textContent = data.current_temperature;
+                document.getElementById('current-humidity').textContent = data.current_humidity;
+                document.getElementById('current-windspeed').textContent = data.current_windspeed;
+                document.getElementById('current-rainfall').textContent = data.current_rainfall;
+                document.getElementById('current-risk-percentage').textContent = data.current_risk_percentage;
+                setRiskBadge('current-flood-risk', data.current_flood_risk);
+
+                /* Next day */
+                document.getElementById('next-day-temperature').textContent = data.next_day_temperature;
+                document.getElementById('next-day-humidity').textContent = data.next_day_humidity;
+                document.getElementById('next-day-windspeed').textContent = data.next_day_windspeed;
+                document.getElementById('next-day-rainfall').textContent = data.next_day_rainfall;
+                document.getElementById('next-day-risk-percentage').textContent = data.next_day_risk_percentage;
+                setRiskBadge('next-day-flood-risk', data.next_day_flood_risk);
+
+                /* MongoDB indicators (optional) */
+                const mongoSection = document.getElementById('mongo-section');
+                if (data.historical_risk_index !== undefined) {
+                    document.getElementById('mongo-risk-index').textContent = data.historical_risk_index;
+                    document.getElementById('mongo-avg-rainfall').textContent = data.historical_avg_rainfall ?? '—';
+                    document.getElementById('mongo-corr').textContent = data.historical_rain_discharge_corr ?? '—';
+                    const al = data.historical_alert_level ?? '—';
+                    const alertEl = document.getElementById('mongo-alert-level');
+                    alertEl.textContent = al;
+                    alertEl.style.color = alertColor(al);
+                    mongoSection.style.display = 'block';
+                } else {
+                    mongoSection.style.display = 'none';
+                }
+
+                document.getElementById('result').style.display = 'block';
+
+                /* Show Dynamic Mitigation Strategies based on risk */
+                updateMitigationStrategies(data.current_flood_risk);
+
+            } catch (err) {
+                document.getElementById('loader').style.display = 'none';
+                showError('Network error: ' + err.message);
+            }
+        }
+
+        function updateMitigationStrategies(riskLevel) {
+            const section = document.getElementById('mitig-section');
+            section.style.display = 'block';
+            
+            const mitigCards = document.querySelectorAll('.mitig-point');
+            const targetRisk = riskLevel.toLowerCase(); // "high" or "low"
+            
+            mitigCards.forEach(card => {
+                const cardRisk = card.getAttribute('data-risk');
+                if (cardRisk === 'all' || cardRisk === targetRisk) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+            // reset scroll position
+            document.getElementById('mitig-scroll').scrollLeft = 0;
+        }
+
+        function setRiskBadge(id, level) {
+            const el = document.getElementById(id);
+            el.textContent = level;
+            el.className = 'risk-badge ' + riskBadgeClass(level);
+        }
+
+        function showError(msg) {
+            const el = document.getElementById('error');
+            el.textContent = '⚠️ ' + msg;
+            el.style.display = 'block';
+        }
+
+        /* ── Historical Indicators (auto-load from MongoDB) ─────────────── */
+        async function loadHistoricalIndicators() {
+            try {
+                const res = await fetch('/risk_indicators?limit=24');
+                const data = await res.json();
+                if (!data.indicators || data.indicators.length === 0) return;
+
+                const tbody = document.getElementById('history-tbody');
+                tbody.innerHTML = '';
+                data.indicators.forEach(doc => {
+                    const alertCls = doc.alert_level === 'HIGH' ? 'risk-high'
+                        : doc.alert_level === 'MODERATE' ? 'risk-mod'
+                            : 'risk-low';
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${doc.year_month ?? '—'}</td>
+                            <td style="font-weight:600">${doc.flood_risk_index ?? '—'}</td>
+                            <td><span class="risk-badge ${alertCls}">${doc.alert_level ?? '—'}</span></td>
+                            <td>${doc.mean_rainfall ?? '—'}</td>
+                            <td>${doc.flood_rate_pct ?? '—'}%</td>
+                            <td>${doc.pearson_r_rain_discharge ?? '—'}</td>
+                            <td>${doc.mean_river_discharge ?? '—'}</td>
+                        </tr>`;
+                });
+                document.getElementById('history-section').style.display = 'block';
+            } catch (e) {
+                // MongoDB not available — silently skip the table
+            }
+        }
+
+        /* ── Horizontal scroll via mouse wheel for mitigation cards ─────── */
+        document.getElementById('mitig-scroll').addEventListener('wheel', e => {
+            e.preventDefault();
+            e.currentTarget.scrollLeft += e.deltaY * 2.5;
+        }, { passive: false });
+
+        /* ── Allow Enter key on input ───────────────────────────────────── */
+        document.getElementById('location').addEventListener('keydown', e => {
+            if (e.key === 'Enter') getPrediction();
+        });
+
+        /* ── On page load: fetch historical data if MongoDB is up ───────── */
+        window.addEventListener('DOMContentLoaded', loadHistoricalIndicators);
+    </script>
+</body>
+
+</html>
